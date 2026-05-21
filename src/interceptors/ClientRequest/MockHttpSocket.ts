@@ -304,6 +304,16 @@ export class MockHttpSocket extends MockSocket {
         this.push(chunk)
       })
       .on('error', (error) => {
+        // If the consumer already destroyed this socket (e.g. via
+        // `request.destroy(error)`), the original socket is torn down as a
+        // side effect and emits its own cancellation error (e.g. ECANCELED).
+        // Native `http.ClientRequest` does not surface that secondary error,
+        // so neither should the interceptor.
+        // @see https://github.com/mswjs/msw/issues/2617
+        if (this.destroyed) {
+          return
+        }
+
         Reflect.set(this, '_hadError', Reflect.get(socket, '_hadError'))
         this.emit('error', error)
       })
